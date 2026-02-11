@@ -1,0 +1,728 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Denver Weather Co-Pilot | KDEN</title>
+  <style>
+    :root {
+      --bg-primary: #0f1419;
+      --bg-secondary: #1a1f2e;
+      --bg-card: #232936;
+      --text-primary: #e7e9ea;
+      --text-secondary: #8b98a5;
+      --accent: #1d9bf0;
+      --accent-hover: #1a8cd8;
+      --success: #00ba7c;
+      --warning: #ffad1f;
+      --danger: #f4212e;
+      --border: #2f3336;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: var(--bg-primary);
+      color: var(--text-primary);
+      line-height: 1.5;
+      min-height: 100vh;
+    }
+
+    .container {
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 1rem;
+    }
+
+    header {
+      background: var(--bg-secondary);
+      border-bottom: 1px solid var(--border);
+      padding: 1rem 0;
+      position: sticky;
+      top: 0;
+      z-index: 100;
+    }
+
+    header .container {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 1rem;
+    }
+
+    h1 {
+      font-size: 1.5rem;
+      font-weight: 700;
+    }
+
+    h1 span {
+      color: var(--accent);
+    }
+
+    .btn {
+      background: var(--accent);
+      color: white;
+      border: none;
+      padding: 0.75rem 1.5rem;
+      border-radius: 9999px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+
+    .btn:hover {
+      background: var(--accent-hover);
+    }
+
+    .btn:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+
+    .btn-outline {
+      background: transparent;
+      border: 1px solid var(--border);
+      color: var(--text-primary);
+    }
+
+    .btn-outline:hover {
+      background: var(--bg-card);
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 1rem;
+      margin-top: 1rem;
+    }
+
+    @media (min-width: 768px) {
+      .grid {
+        grid-template-columns: 1fr 1fr;
+      }
+      .grid-full {
+        grid-column: 1 / -1;
+      }
+    }
+
+    .card {
+      background: var(--bg-card);
+      border-radius: 1rem;
+      padding: 1.25rem;
+      border: 1px solid var(--border);
+    }
+
+    .card-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 1rem;
+    }
+
+    .card-title {
+      font-size: 1rem;
+      font-weight: 600;
+      color: var(--text-secondary);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+
+    .big-number {
+      font-size: 3rem;
+      font-weight: 700;
+      line-height: 1;
+    }
+
+    .unit {
+      font-size: 1.5rem;
+      color: var(--text-secondary);
+    }
+
+    .stat-row {
+      display: flex;
+      justify-content: space-between;
+      padding: 0.5rem 0;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .stat-row:last-child {
+      border-bottom: none;
+    }
+
+    .stat-label {
+      color: var(--text-secondary);
+    }
+
+    .stat-value {
+      font-weight: 600;
+    }
+
+    /* Probability Distribution Chart */
+    .chart {
+      margin-top: 1rem;
+    }
+
+    .chart-bar-container {
+      display: flex;
+      align-items: flex-end;
+      gap: 2px;
+      height: 120px;
+      padding: 0 0.5rem;
+    }
+
+    .chart-bar-wrapper {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      height: 100%;
+    }
+
+    .chart-bar {
+      width: 100%;
+      background: linear-gradient(to top, var(--accent), #4ecdc4);
+      border-radius: 4px 4px 0 0;
+      min-height: 2px;
+      transition: height 0.3s ease;
+    }
+
+    .chart-bar.mode {
+      background: linear-gradient(to top, var(--success), #00d68f);
+    }
+
+    .chart-label {
+      font-size: 0.7rem;
+      color: var(--text-secondary);
+      margin-top: 0.25rem;
+    }
+
+    .chart-prob {
+      font-size: 0.65rem;
+      color: var(--text-secondary);
+    }
+
+    /* Summary */
+    .summary-text {
+      font-size: 1rem;
+      line-height: 1.7;
+      color: var(--text-primary);
+    }
+
+    /* Risk factors & Triggers */
+    .risk-item, .trigger-item {
+      background: var(--bg-secondary);
+      border-radius: 0.5rem;
+      padding: 0.75rem;
+      margin-bottom: 0.5rem;
+    }
+
+    .risk-name, .trigger-condition {
+      font-weight: 600;
+      color: var(--warning);
+      margin-bottom: 0.25rem;
+    }
+
+    .trigger-condition {
+      color: var(--accent);
+    }
+
+    .risk-description, .trigger-outcome {
+      font-size: 0.9rem;
+      color: var(--text-secondary);
+    }
+
+    .risk-watch {
+      font-size: 0.85rem;
+      color: var(--text-primary);
+      margin-top: 0.25rem;
+      font-style: italic;
+    }
+
+    /* Confidence meter */
+    .confidence-meter {
+      display: flex;
+      align-items: center;
+      gap: 1rem;
+      margin-top: 0.5rem;
+    }
+
+    .confidence-bar {
+      flex: 1;
+      height: 8px;
+      background: var(--bg-secondary);
+      border-radius: 4px;
+      overflow: hidden;
+    }
+
+    .confidence-fill {
+      height: 100%;
+      background: var(--success);
+      transition: width 0.3s;
+    }
+
+    .confidence-value {
+      font-weight: 600;
+      min-width: 3rem;
+      text-align: right;
+    }
+
+    /* METAR table */
+    .metar-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.85rem;
+    }
+
+    .metar-table th,
+    .metar-table td {
+      padding: 0.5rem;
+      text-align: left;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .metar-table th {
+      color: var(--text-secondary);
+      font-weight: 500;
+    }
+
+    .metar-table tr:last-child td {
+      border-bottom: none;
+    }
+
+    .metar-raw {
+      font-family: monospace;
+      font-size: 0.75rem;
+      color: var(--text-secondary);
+      word-break: break-all;
+    }
+
+    /* Loading state */
+    .loading {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 2rem;
+      color: var(--text-secondary);
+    }
+
+    .spinner {
+      width: 24px;
+      height: 24px;
+      border: 3px solid var(--border);
+      border-top-color: var(--accent);
+      border-radius: 50%;
+      animation: spin 1s linear infinite;
+      margin-right: 0.5rem;
+    }
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+
+    /* Status badge */
+    .status-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      padding: 0.25rem 0.75rem;
+      background: var(--bg-secondary);
+      border-radius: 9999px;
+      font-size: 0.85rem;
+    }
+
+    .status-dot {
+      width: 8px;
+      height: 8px;
+      background: var(--success);
+      border-radius: 50%;
+      animation: pulse 2s infinite;
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.5; }
+    }
+
+    .error {
+      background: rgba(244, 33, 46, 0.1);
+      border: 1px solid var(--danger);
+      color: var(--danger);
+      padding: 1rem;
+      border-radius: 0.5rem;
+      margin: 1rem 0;
+    }
+
+    .timestamp {
+      font-size: 0.8rem;
+      color: var(--text-secondary);
+    }
+
+    .hidden {
+      display: none;
+    }
+
+    .empty-state {
+      text-align: center;
+      padding: 2rem;
+      color: var(--text-secondary);
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="container">
+      <h1><span>KDEN</span> Weather Co-Pilot</h1>
+      <div style="display: flex; gap: 0.5rem; align-items: center;">
+        <span class="status-badge">
+          <span class="status-dot"></span>
+          <span id="lastUpdate">Loading...</span>
+        </span>
+        <button class="btn" id="runAnalysisBtn" onclick="runAnalysis()">Run Analysis</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <div id="error" class="error hidden"></div>
+
+    <div class="grid">
+      <!-- Current Conditions -->
+      <div class="card">
+        <div class="card-header">
+          <span class="card-title">Current Conditions</span>
+          <span class="timestamp" id="conditionsTime"></span>
+        </div>
+        <div id="currentConditions">
+          <div class="loading"><span class="spinner"></span> Loading...</div>
+        </div>
+      </div>
+
+      <!-- Day Stats -->
+      <div class="card">
+        <div class="card-header">
+          <span class="card-title">Today's Range</span>
+        </div>
+        <div id="dayStats">
+          <div class="loading"><span class="spinner"></span> Loading...</div>
+        </div>
+      </div>
+
+      <!-- Probability Distribution -->
+      <div class="card grid-full" id="probCard">
+        <div class="card-header">
+          <span class="card-title">High Temperature Probability</span>
+          <span class="timestamp" id="probTime"></span>
+        </div>
+        <div id="probChart">
+          <div class="empty-state">Run analysis to see probability distribution</div>
+        </div>
+      </div>
+
+      <!-- Analysis Summary -->
+      <div class="card grid-full" id="analysisCard">
+        <div class="card-header">
+          <span class="card-title">Analysis</span>
+        </div>
+        <div id="analysisSummary">
+          <div class="empty-state">Run analysis to see AI interpretation</div>
+        </div>
+      </div>
+
+      <!-- Risk Factors -->
+      <div class="card" id="riskCard">
+        <div class="card-header">
+          <span class="card-title">Risk Factors</span>
+        </div>
+        <div id="riskFactors">
+          <div class="empty-state">Run analysis to see risk factors</div>
+        </div>
+      </div>
+
+      <!-- Triggers -->
+      <div class="card" id="triggerCard">
+        <div class="card-header">
+          <span class="card-title">Triggers</span>
+        </div>
+        <div id="triggers">
+          <div class="empty-state">Run analysis to see triggers</div>
+        </div>
+      </div>
+
+      <!-- Recent METARs -->
+      <div class="card grid-full">
+        <div class="card-header">
+          <span class="card-title">Recent Observations</span>
+        </div>
+        <div id="metarTable">
+          <div class="loading"><span class="spinner"></span> Loading...</div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    // State
+    let todayData = null;
+    let analysisData = null;
+
+    // Helpers
+    function formatTime(isoString) {
+      if (!isoString) return 'N/A';
+      const d = new Date(isoString);
+      return d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+    }
+
+    function formatDateTime(isoString) {
+      if (!isoString) return 'N/A';
+      const d = new Date(isoString);
+      return d.toLocaleString('en-US', {
+        month: 'short', day: 'numeric',
+        hour: 'numeric', minute: '2-digit'
+      });
+    }
+
+    function showError(message) {
+      const el = document.getElementById('error');
+      el.textContent = message;
+      el.classList.remove('hidden');
+      setTimeout(() => el.classList.add('hidden'), 10000);
+    }
+
+    // Fetch today's data
+    async function fetchToday() {
+      try {
+        const res = await fetch('/api/kden/today');
+        if (!res.ok) throw new Error('Failed to fetch today data');
+        todayData = await res.json();
+        renderToday();
+        document.getElementById('lastUpdate').textContent = 'Updated ' + formatTime(new Date().toISOString());
+      } catch (err) {
+        showError('Failed to load current conditions: ' + err.message);
+      }
+    }
+
+    // Render today's data
+    function renderToday() {
+      if (!todayData) return;
+
+      const f = todayData.features || {};
+      const obs = todayData.recent_observations || [];
+
+      // Current conditions
+      const currentTemp = parseFloat(f.current_temp_f) || '--';
+      document.getElementById('currentConditions').innerHTML = `
+        <div class="big-number">${currentTemp}<span class="unit">°F</span></div>
+        <div class="stat-row">
+          <span class="stat-label">Wind</span>
+          <span class="stat-value">${f.wind_dir_latest_deg || 'VRB'}° @ ${f.wind_speed_latest_kt || 0} kt</span>
+        </div>
+        <div class="stat-row">
+          <span class="stat-label">Dewpoint</span>
+          <span class="stat-value">${f.dewpoint_latest_f || '--'}°F</span>
+        </div>
+        <div class="stat-row">
+          <span class="stat-label">Observations Today</span>
+          <span class="stat-value">${f.metar_count_today || 0}</span>
+        </div>
+      `;
+
+      document.getElementById('conditionsTime').textContent = formatTime(f.updated_at);
+
+      // Day stats
+      document.getElementById('dayStats').innerHTML = `
+        <div class="stat-row">
+          <span class="stat-label">High So Far</span>
+          <span class="stat-value" style="color: var(--danger);">${f.max_so_far_f || '--'}°F</span>
+        </div>
+        <div class="stat-row">
+          <span class="stat-label">Time of High</span>
+          <span class="stat-value">${formatTime(f.max_so_far_time_local)}</span>
+        </div>
+        <div class="stat-row">
+          <span class="stat-label">Hours Since High</span>
+          <span class="stat-value">${f.hours_since_max || '--'} hrs</span>
+        </div>
+        <div class="stat-row">
+          <span class="stat-label">Low So Far</span>
+          <span class="stat-value" style="color: var(--accent);">${f.min_so_far_f || '--'}°F</span>
+        </div>
+        <div class="stat-row">
+          <span class="stat-label">Temp Trend (1h)</span>
+          <span class="stat-value">${f.temp_trend_60m_f !== null ? (f.temp_trend_60m_f > 0 ? '+' : '') + f.temp_trend_60m_f + '°F' : '--'}</span>
+        </div>
+      `;
+
+      // METAR table
+      if (obs.length > 0) {
+        document.getElementById('metarTable').innerHTML = `
+          <table class="metar-table">
+            <thead>
+              <tr>
+                <th>Time</th>
+                <th>Temp</th>
+                <th>Wind</th>
+                <th>Vis</th>
+                <th>Alt</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${obs.map(o => `
+                <tr>
+                  <td>${formatTime(o.observed_at_utc)}</td>
+                  <td>${o.temp_f}°F</td>
+                  <td>${o.wind_variable ? 'VRB' : (o.wind_dir_deg || '--')}° @ ${o.wind_speed_kt || 0}${o.wind_gust_kt ? 'G' + o.wind_gust_kt : ''} kt</td>
+                  <td>${o.visibility_sm} SM</td>
+                  <td>${o.altimeter_inhg?.toFixed(2)}"</td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+        `;
+      }
+    }
+
+    // Run analysis
+    async function runAnalysis() {
+      const btn = document.getElementById('runAnalysisBtn');
+      btn.disabled = true;
+      btn.textContent = 'Running...';
+
+      try {
+        const res = await fetch('/api/kden/run', { method: 'POST' });
+        if (!res.ok) throw new Error('Analysis failed');
+        analysisData = await res.json();
+        renderAnalysis();
+      } catch (err) {
+        showError('Analysis failed: ' + err.message);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Run Analysis';
+      }
+    }
+
+    // Render analysis
+    function renderAnalysis() {
+      if (!analysisData) return;
+
+      const prob = analysisData.probabilities;
+      const analysis = analysisData.analysis;
+
+      // Probability chart
+      if (prob && prob.probabilities) {
+        const entries = Object.entries(prob.probabilities)
+          .map(([temp, p]) => ({ temp: parseInt(temp), prob: p }))
+          .sort((a, b) => a.temp - b.temp);
+
+        const maxProb = Math.max(...entries.map(e => e.prob));
+        const mode = prob.stats?.mode;
+
+        document.getElementById('probChart').innerHTML = `
+          <div style="display: flex; justify-content: space-between; margin-bottom: 0.5rem;">
+            <span>Mode: <strong>${mode}°F</strong> (${(prob.probabilities[mode] * 100).toFixed(1)}%)</span>
+            <span>Mean: <strong>${prob.stats?.mean}°F</strong></span>
+            <span>Sample: <strong>${prob.total_days}</strong> days</span>
+          </div>
+          <div class="chart">
+            <div class="chart-bar-container">
+              ${entries.map(e => `
+                <div class="chart-bar-wrapper">
+                  <div class="chart-bar ${e.temp === mode ? 'mode' : ''}"
+                       style="height: ${(e.prob / maxProb) * 100}%"
+                       title="${e.temp}°F: ${(e.prob * 100).toFixed(1)}%"></div>
+                  <span class="chart-label">${e.temp}</span>
+                  <span class="chart-prob">${(e.prob * 100).toFixed(0)}%</span>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+        `;
+        document.getElementById('probTime').textContent = formatDateTime(analysisData.as_of_local);
+      }
+
+      // Analysis summary
+      if (analysis) {
+        document.getElementById('analysisSummary').innerHTML = `
+          <p class="summary-text">${analysis.summary}</p>
+          <div class="confidence-meter" style="margin-top: 1rem;">
+            <span class="stat-label">Confidence</span>
+            <div class="confidence-bar">
+              <div class="confidence-fill" style="width: ${(analysis.confidence * 100)}%"></div>
+            </div>
+            <span class="confidence-value">${(analysis.confidence * 100).toFixed(0)}%</span>
+          </div>
+          ${analysis.confidence_rationale ? `<p class="timestamp" style="margin-top: 0.5rem;">${analysis.confidence_rationale}</p>` : ''}
+        `;
+
+        // Risk factors
+        if (analysis.risk_factors && analysis.risk_factors.length > 0) {
+          document.getElementById('riskFactors').innerHTML = analysis.risk_factors.map(r => `
+            <div class="risk-item">
+              <div class="risk-name">${r.name}</div>
+              <div class="risk-description">${r.description}</div>
+              <div class="risk-watch">Watch: ${r.what_to_watch}</div>
+            </div>
+          `).join('');
+        } else {
+          document.getElementById('riskFactors').innerHTML = '<div class="empty-state">No significant risk factors identified</div>';
+        }
+
+        // Triggers
+        if (analysis.triggers && analysis.triggers.length > 0) {
+          document.getElementById('triggers').innerHTML = analysis.triggers.map(t => `
+            <div class="trigger-item">
+              <div class="trigger-condition">IF: ${t.if_condition}</div>
+              <div class="trigger-outcome">THEN: ${t.then_outcome}</div>
+            </div>
+          `).join('');
+        } else {
+          document.getElementById('triggers').innerHTML = '<div class="empty-state">No triggers identified</div>';
+        }
+      }
+
+      // Update METAR table with full list if available
+      if (analysisData.recent_metar && analysisData.recent_metar.length > 0) {
+        const obs = analysisData.recent_metar;
+        document.getElementById('metarTable').innerHTML = `
+          <table class="metar-table">
+            <thead>
+              <tr>
+                <th>Time</th>
+                <th>Temp</th>
+                <th>Wind</th>
+                <th>Vis</th>
+                <th>Alt</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${obs.map(o => `
+                <tr>
+                  <td>${formatTime(o.observed_at_utc)}</td>
+                  <td>${o.temp_f}°F</td>
+                  <td>${o.wind_variable ? 'VRB' : (o.wind_dir_deg || '--')}° @ ${o.wind_speed_kt || 0}${o.wind_gust_kt ? 'G' + o.wind_gust_kt : ''} kt</td>
+                  <td>${o.visibility_sm} SM</td>
+                  <td>${o.altimeter_inhg?.toFixed(2)}"</td>
+                </tr>
+                <tr>
+                  <td colspan="5" class="metar-raw">${o.raw_metar}</td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+        `;
+      }
+    }
+
+    // Init
+    fetchToday();
+
+    // Auto-refresh every 5 minutes
+    setInterval(fetchToday, 5 * 60 * 1000);
+  </script>
+</body>
+</html>
