@@ -457,7 +457,8 @@
       <!-- Recent METARs -->
       <div class="card grid-full">
         <div class="card-header">
-          <span class="card-title">Recent Observations</span>
+          <span class="card-title">Recent Observations (Last 12 Hours)</span>
+          <span class="timestamp" id="metarCount"></span>
         </div>
         <div id="metarTable">
           <div class="loading"><span class="spinner"></span> Loading...</div>
@@ -470,6 +471,7 @@
     // State
     let todayData = null;
     let analysisData = null;
+    let metarData = null;
 
     // Helpers
     function formatTime(isoString) {
@@ -512,7 +514,6 @@
       if (!todayData) return;
 
       const f = todayData.features || {};
-      const obs = todayData.recent_observations || [];
 
       // Current conditions
       const currentTemp = parseFloat(f.current_temp_f) || '--';
@@ -557,34 +558,63 @@
           <span class="stat-value">${f.temp_trend_60m_f !== null ? (f.temp_trend_60m_f > 0 ? '+' : '') + f.temp_trend_60m_f + '°F' : '--'}</span>
         </div>
       `;
+    }
 
-      // METAR table
-      if (obs.length > 0) {
-        document.getElementById('metarTable').innerHTML = `
-          <table class="metar-table">
-            <thead>
-              <tr>
-                <th>Time</th>
-                <th>Temp</th>
-                <th>Wind</th>
-                <th>Vis</th>
-                <th>Alt</th>
-              </tr>
-            </thead>
-            <tbody>
-              ${obs.map(o => `
-                <tr>
-                  <td>${formatTime(o.observed_at_utc)}</td>
-                  <td>${o.temp_f}°F</td>
-                  <td>${o.wind_variable ? 'VRB' : (o.wind_dir_deg || '--')}° @ ${o.wind_speed_kt || 0}${o.wind_gust_kt ? 'G' + o.wind_gust_kt : ''} kt</td>
-                  <td>${o.visibility_sm} SM</td>
-                  <td>${o.altimeter_inhg?.toFixed(2)}"</td>
-                </tr>
-              `).join('')}
-            </tbody>
-          </table>
-        `;
+    // Fetch 12 hours of METAR observations
+    async function fetchMetars() {
+      try {
+        const res = await fetch('/api/kden/metar?hours=12');
+        if (!res.ok) throw new Error('Failed to fetch METAR data');
+        metarData = await res.json();
+        renderMetars();
+      } catch (err) {
+        showError('Failed to load METAR observations: ' + err.message);
       }
+    }
+
+    // Render METAR table
+    function renderMetars(observations = null) {
+      const obs = observations || metarData?.observations || [];
+
+      if (obs.length === 0) {
+        document.getElementById('metarTable').innerHTML = '<div class="empty-state">No observations available</div>';
+        document.getElementById('metarCount').textContent = '';
+        return;
+      }
+
+      // Sort by time descending (newest first) - observations may already be sorted but ensure it
+      const sorted = [...obs].sort((a, b) =>
+        new Date(b.observed_at_utc) - new Date(a.observed_at_utc)
+      );
+
+      document.getElementById('metarCount').textContent = `${sorted.length} observations`;
+      document.getElementById('metarTable').innerHTML = `
+        <table class="metar-table">
+          <thead>
+            <tr>
+              <th>Time</th>
+              <th>Temp</th>
+              <th>Wind</th>
+              <th>Vis</th>
+              <th>Alt</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${sorted.map(o => `
+              <tr>
+                <td>${formatDateTime(o.observed_at_utc)}</td>
+                <td>${o.temp_f}°F</td>
+                <td>${o.wind_variable ? 'VRB' : (o.wind_dir_deg || '--')}° @ ${o.wind_speed_kt || 0}${o.wind_gust_kt ? 'G' + o.wind_gust_kt : ''} kt</td>
+                <td>${o.visibility_sm} SM</td>
+                <td>${o.altimeter_inhg?.toFixed(2)}"</td>
+              </tr>
+              <tr>
+                <td colspan="5" class="metar-raw">${o.raw_metar}</td>
+              </tr>
+            `).join('')}
+          </tbody>
+        </table>
+      `;
     }
 
     // Run analysis
@@ -684,45 +714,17 @@
           document.getElementById('triggers').innerHTML = '<div class="empty-state">No triggers identified</div>';
         }
       }
-
-      // Update METAR table with full list if available
-      if (analysisData.recent_metar && analysisData.recent_metar.length > 0) {
-        const obs = analysisData.recent_metar;
-        document.getElementById('metarTable').innerHTML = `
-          <table class="metar-table">
-            <thead>
-              <tr>
-                <th>Time</th>
-                <th>Temp</th>
-                <th>Wind</th>
-                <th>Vis</th>
-                <th>Alt</th>
-              </tr>
-            </thead>
-            <tbody>
-              ${obs.map(o => `
-                <tr>
-                  <td>${formatTime(o.observed_at_utc)}</td>
-                  <td>${o.temp_f}°F</td>
-                  <td>${o.wind_variable ? 'VRB' : (o.wind_dir_deg || '--')}° @ ${o.wind_speed_kt || 0}${o.wind_gust_kt ? 'G' + o.wind_gust_kt : ''} kt</td>
-                  <td>${o.visibility_sm} SM</td>
-                  <td>${o.altimeter_inhg?.toFixed(2)}"</td>
-                </tr>
-                <tr>
-                  <td colspan="5" class="metar-raw">${o.raw_metar}</td>
-                </tr>
-              `).join('')}
-            </tbody>
-          </table>
-        `;
-      }
     }
 
     // Init
     fetchToday();
+    fetchMetars();
 
     // Auto-refresh every 5 minutes
-    setInterval(fetchToday, 5 * 60 * 1000);
+    setInterval(() => {
+      fetchToday();
+      fetchMetars();
+    }, 5 * 60 * 1000);
   </script>
 </body>
 </html>
